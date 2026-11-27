@@ -645,7 +645,8 @@
 			<form id="questionForm">
 				<div class="modal-header"><h5 class="modal-title" id="questionModalTitle">Tambah soal</h5><button class="close" type="button" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button></div>
 				<div class="modal-body">
-					<div id="questionFormError" class="alert alert-danger d-none" role="alert"></div>
+					<div id="questionFormSuccess" class="alert alert-success d-none py-2" role="status"></div>
+						<div id="questionFormError" class="alert alert-danger d-none" role="alert"></div>
 					<div class="form-row">
 						<div class="form-group col-sm-4"><label for="questionType">Tipe soal</label><select id="questionType" name="soal_type" class="form-control"><option value="pg">Pilihan ganda</option><option value="jawaban_singkat">Jawaban Singkat</option><option value="essay">Essay</option></select></div>
 						<div class="form-group col-sm-4"><label for="questionNumber">Nomor urut</label><input id="questionNumber" name="nomor_urut" type="number" class="form-control" min="1" step="1" required></div>
@@ -746,7 +747,11 @@
 						</div>
 					</div>
 				</div>
-				<div class="modal-footer"><button class="btn btn-light" type="button" data-dismiss="modal">Batal</button><button id="saveQuestionButton" class="btn btn-primary" type="submit">Simpan soal</button></div>
+				<div class="modal-footer flex-wrap">
+					<button class="btn btn-light" type="button" data-dismiss="modal">Tutup</button>
+					<button id="saveQuestionButton" class="btn btn-outline-primary" type="submit" data-next="0"><i class="fas fa-save mr-1"></i>Simpan soal</button>
+					<button id="saveQuestionNextButton" class="btn btn-primary" type="submit" data-next="1"><i class="fas fa-plus mr-1"></i><span id="saveQuestionNextLabel">Simpan &amp; Tambah Soal Berikutnya</span></button>
+				</div>
 			</form>
 		</div></div>
 	</div>
@@ -1207,6 +1212,36 @@
 		let selectedExam = null;
 		let editingExamId = null;
 		let editingQuestion = null;
+
+		// Perbarui label tombol "Simpan & lanjut" sesuai mode (tambah / edit) dan posisi soal
+		function updateQuestionNextButton() {
+			const label = document.getElementById("saveQuestionNextLabel");
+			const btn = document.getElementById("saveQuestionNextButton");
+			if (!label || !btn) return;
+			const icon = btn.querySelector("i");
+			if (editingQuestion) {
+				const idx = examQuestions.findIndex((q) => String(q.id) === String(editingQuestion.id));
+				const hasNext = idx >= 0 && idx < examQuestions.length - 1;
+				label.textContent = hasNext ? "Simpan & Edit Soal Berikutnya" : "Simpan & Tambah Soal Baru";
+				if (icon) icon.className = hasNext ? "fas fa-arrow-right mr-1" : "fas fa-plus mr-1";
+			} else {
+				label.textContent = "Simpan & Tambah Soal Berikutnya";
+				if (icon) icon.className = "fas fa-plus mr-1";
+			}
+		}
+
+		function showQuestionModalNotice(text) {
+			const box = document.getElementById("questionFormSuccess");
+			if (!box) return;
+			box.textContent = text || "";
+			box.classList.toggle("d-none", !text);
+		}
+
+		function scrollQuestionModalTop() {
+			const body = document.querySelector("#questionModal .modal-body");
+			if (body) body.scrollTop = 0;
+			setTimeout(() => document.getElementById("questionText")?.focus(), 150);
+		}
 		let currentExamTab = 'aktif'; // 'aktif' | 'arsip'
 		let globalCbtSettings = {
 			password_unlock: "admin123",
@@ -1942,7 +1977,8 @@
 			$("#examModal").modal("show");
 		}
 
-		function openNewQuestion() {
+		function openNewQuestion(options = {}) {
+			const keepType = options.keepType || null;
 			editingQuestion = null;
 			questionForm.reset();
 			currentQuestionImages = [];
@@ -1955,17 +1991,26 @@
 			document.getElementById("questionImageUrlInput").value = "";
 			questionForm.elements.nomor_urut.value = String(examQuestions.length + 1);
 			if (questionForm.elements.bobot_nilai) questionForm.elements.bobot_nilai.value = "";
-			setQuestionType("pg");
+			if (keepType) questionForm.elements.soal_type.value = keepType;
+			setQuestionType(keepType || "pg");
+			updateQuestionNextButton();
+			showQuestionModalNotice(options.notice || "");
 			$("#questionModal").modal("show");
+			if (options.notice) scrollQuestionModalTop();
 		}
 
-		async function openEditQuestion(questionId) {
+		async function openEditQuestion(questionId, options = {}) {
 			const { data: question, error } = await client.from("soal_ujian")
 				.select("*").eq("id", questionId).single();
 			if (error) throw error;
 			editingQuestion = question;
 			questionForm.reset();
-			document.getElementById("questionModalTitle").textContent = "Edit soal";
+			{
+				const pos = examQuestions.findIndex((q) => String(q.id) === String(question.id));
+				document.getElementById("questionModalTitle").textContent = pos >= 0
+					? `Edit soal (${pos + 1} dari ${examQuestions.length})`
+					: "Edit soal";
+			}
 			document.getElementById("questionFormError").classList.add("d-none");
 			document.getElementById("questionImageFiles").value = "";
 			document.getElementById("questionImageFilesLabel").textContent = "Pilih file foto (Bisa pilih 1, 2, atau 3 foto)...";
@@ -2007,7 +2052,10 @@
 				if (answerError) throw answerError;
 				questionForm.elements.jawaban_acuan.value = (answers || []).map((answer) => answer.jawaban).join("\n");
 			}
+			updateQuestionNextButton();
+			showQuestionModalNotice(options.notice || "");
 			$("#questionModal").modal("show");
+			if (options.notice) scrollQuestionModalTop();
 		}
 
 		async function saveExam(event) {
@@ -2471,8 +2519,11 @@
 			event.preventDefault();
 			const form = event.currentTarget;
 			const errorBox = document.getElementById("questionFormError");
-			const button = document.getElementById("saveQuestionButton");
+			const saveButtons = [document.getElementById("saveQuestionButton"), document.getElementById("saveQuestionNextButton")].filter(Boolean);
+			const button = { set disabled(v) { saveButtons.forEach((b) => { b.disabled = v; }); } };
+			const goNext = event.submitter?.dataset?.next === "1";
 			errorBox.classList.add("d-none");
+			showQuestionModalNotice("");
 			button.disabled = true;
 			const type = form.elements.soal_type.value;
 
@@ -2617,9 +2668,27 @@
 					if (insertError) throw insertError;
 				}
 
-				$("#questionModal").modal("hide");
-				showMessage(editingQuestion ? "Soal diperbarui." : "Soal berhasil ditambahkan.");
+				const wasEditing = Boolean(editingQuestion);
+				const savedNumber = values.nomor_urut;
+				const savedId = questionId;
+				const savedType = type;
 				await loadQuestions();
+
+				if (!goNext) {
+					$("#questionModal").modal("hide");
+					showMessage(wasEditing ? "Soal diperbarui." : "Soal berhasil ditambahkan.");
+				} else if (wasEditing) {
+					// Lanjut ke soal berikutnya; jika sudah soal terakhir, buka form soal baru
+					const idx = examQuestions.findIndex((q) => String(q.id) === String(savedId));
+					const next = idx >= 0 ? examQuestions[idx + 1] : null;
+					if (next) {
+						await openEditQuestion(next.id, { notice: `Soal no. ${savedNumber} berhasil diperbarui. Sekarang mengedit soal no. ${next.nomor_urut}.` });
+					} else {
+						openNewQuestion({ keepType: savedType, notice: `Soal no. ${savedNumber} berhasil diperbarui. Itu soal terakhir, silakan tambah soal baru.` });
+					}
+				} else {
+					openNewQuestion({ keepType: savedType, notice: `Soal no. ${savedNumber} berhasil ditambahkan. Silakan lanjut mengisi soal berikutnya.` });
+				}
 			} catch (error) {
 				errorBox.textContent = error.message;
 				errorBox.classList.remove("d-none");
