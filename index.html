@@ -1,27 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="">
-    <meta name="author" content="">
-
-    <title>YPINI School System - Login</title>
-
-    <!-- Custom fonts for this template-->
+    <title>Nurul Ilmi School System - Login Siswa</title>
     <link href="assets/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
-    <link
-        href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i"
-        rel="stylesheet">
-
-    <link rel="icon" href="assets/img/logo.png">
-
-    <!-- Custom styles for this template-->
+    <link href="https://fonts.googleapis.com/css?family=Nunito:300,400,600,700,800" rel="stylesheet">
+    <link href="assets/img/logo.png" rel="icon">
     <link href="assets/css/sb-admin-2.min.css" rel="stylesheet">
     <link href="assets/css/theme-green.css" rel="stylesheet">
-
     <style>
         html.session-checking body {
             opacity: 0 !important;
@@ -29,50 +18,34 @@
         }
     </style>
     <script>
-        // Cek cepat apakah Remember Me aktif untuk mencegah kedipan login form
-        const _isRemAdmin = localStorage.getItem("ypn_remember_admin_flag") === "true";
         const _isRemStudent = localStorage.getItem("ypn_remember_student_flag") === "true";
         const _hasStudentNis = sessionStorage.getItem("ypn_student_nis") || localStorage.getItem("ypn_remember_student_nis");
-        if (_isRemAdmin || (_isRemStudent && _hasStudentNis)) {
+        if (_isRemStudent && _hasStudentNis) {
             document.documentElement.classList.add("session-checking");
         }
     </script>
 </head>
 
 <body class="bg-gradient-primary">
-
-    <div class="container">
-
-        <!-- Outer Row -->
+    <main class="container">
         <div class="row justify-content-center">
-
             <div class="col-xl-6 col-lg-12 col-md-9">
                 <div class="card o-hidden border-0 shadow-lg my-5">
                     <div class="card-body p-0">
-                        <!-- Nested Row within Card Body -->
                         <div class="p-5">
                             <div class="text-center mb-4">
                                 <!-- TEMPAT LOGO: Anda dapat mengganti file di 'assets/img/logo.png' atau mengubah path src di bawah ini -->
                                 <div class="login-logo-wrapper mb-3">
                                     <img src="assets/img/logo.png" alt="Logo" class="img-fluid" style="max-height: 80px; max-width: 220px; object-fit: contain;">
                                 </div>
-                                <h1 class="h4 text-gray-900 font-weight-bold">YPINI School System</h1>
+                                <h1 class="h4 text-gray-900 font-weight-bold">Nurul Ilmi School System</h1>
+                                <h1 class="h4 text-gray-900 font-weight-bold">Login Siswa</h1>
                             </div>
-                            <form class="user" id="loginForm">
+                            <form class="user" id="studentLoginForm" novalidate>
                                 <div class="form-group">
-                                    <input type="text" name="email" class="form-control form-control-user"
-                                        id="exampleInputName" value="" autocomplete="username"
-                                        placeholder="NIP / Username" required autofocus>
-                                </div>
-                                <div class="form-group position-relative">
-                                    <input type="password" name="password" class="form-control form-control-user"
-                                        id="exampleInputPassword" autocomplete="current-password"
-                                        placeholder="Password" required style="padding-right: 3rem;">
-                                    <button type="button" id="togglePassword" class="btn btn-link text-gray-600 p-0"
-                                        aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password"
-                                        style="position: absolute; top: 50%; right: 1.1rem; transform: translateY(-50%); line-height: 1; box-shadow: none;">
-                                        <i class="fas fa-eye" id="togglePasswordIcon"></i>
-                                    </button>
+                                    <input id="studentNis" name="nis" type="text" inputmode="text"
+                                        class="form-control form-control-user" autocomplete="username" maxlength="50"
+                                        pattern="[A-Za-z0-9._-]{1,50}" placeholder="NIS" required autofocus>
                                 </div>
                                 <div class="form-group">
                                     <div class="custom-control custom-checkbox small">
@@ -81,143 +54,106 @@
                                             Me</label>
                                     </div>
                                 </div>
-                                <button type="submit" class="btn btn-primary btn-user btn-block">
-                                    Login
+                                <button id="studentLoginButton" type="submit" class="btn btn-primary btn-user btn-block">
+                                    Masuk
                                 </button>
-                                <div id="loginError" class="text-danger small mt-3" role="alert" aria-live="polite"></div>
+                                <div id="studentLoginError" class="text-danger small mt-3" role="alert" aria-live="polite"></div>
                             </form>
                             <div class="text-center mt-3">
-                                <a class="small" href="siswa/login.html">Login siswa</a>
+                                <a class="small" href="login-admin.html">Login Admin / Guru</a>
                             </div>
                         </div>
                     </div>
                 </div>
-
             </div>
-
         </div>
+    </main>
 
-    </div>
-
-    <script>
-    // Tombol lihat / sembunyikan password
-    (function () {
-        const input = document.getElementById("exampleInputPassword");
-        const btn = document.getElementById("togglePassword");
-        const icon = document.getElementById("togglePasswordIcon");
-        if (!input || !btn || !icon) return;
-        btn.addEventListener("click", function () {
-            const show = input.type === "password";
-            input.type = show ? "text" : "password";
-            icon.className = show ? "fas fa-eye-slash" : "fas fa-eye";
-            btn.setAttribute("aria-pressed", show ? "true" : "false");
-            const label = show ? "Sembunyikan password" : "Tampilkan password";
-            btn.setAttribute("aria-label", label);
-            btn.title = label;
-            input.focus();
-        });
-    })();
-    </script>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="api.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
-    (async function initSessionCheck() {
-        const isRememberedAdmin = localStorage.getItem("ypn_remember_admin_flag") === "true";
-        const isRememberedStudent = localStorage.getItem("ypn_remember_student_flag") === "true";
-        const rememberedStudentNis = localStorage.getItem("ypn_remember_student_nis");
-        const activeStudentNis = sessionStorage.getItem("ypn_student_nis");
+        (function initStudentCheck() {
+            const savedNis = localStorage.getItem("ypn_remember_student_nis");
+            const isRemembered = localStorage.getItem("ypn_remember_student_flag") === "true";
+            const activeNis = sessionStorage.getItem("ypn_student_nis");
 
-        // 1. Cek sesi Siswa jika Remember Me siswa aktif atau sesi siswa masih aktif
-        if (activeStudentNis || (isRememberedStudent && rememberedStudentNis)) {
-            if (!activeStudentNis && rememberedStudentNis) {
-                try {
-                    sessionStorage.setItem("ypn_student_nis", rememberedStudentNis);
-                } catch (_) {}
-            }
-            window.location.replace("siswa/");
-            return;
-        }
-
-        // 2. Cek sesi Admin / Guru jika Remember Me admin aktif
-        if (isRememberedAdmin) {
-            try {
-                const client = typeof getSupabaseClient === "function" ? getSupabaseClient() : null;
-                if (client && client.auth) {
-                    const { data: { session } } = await client.auth.getSession();
-                    if (session && session.user) {
-                        window.location.replace("admin/dashboard/");
-                        return;
-                    }
+            // Jika siswa sudah memiliki sesi aktif atau Remember Me aktif, langsung ke dashboard siswa
+            if (activeNis || (isRemembered && savedNis)) {
+                if (!activeNis && savedNis) {
+                    try {
+                        sessionStorage.setItem("ypn_student_nis", savedNis);
+                    } catch (_) {}
                 }
-            } catch (err) {
-                console.warn("Auto-redirect check error:", err);
-            }
-        }
-
-        // Hilangkan class anti-flicker jika belum login / sesi tidak ditemukan
-        document.documentElement.classList.remove("session-checking");
-
-        // Prefill username/NIP pada form login jika ada data tersimpan
-        const savedUser = localStorage.getItem("ypn_remember_admin_user");
-        if (savedUser) {
-            const userInput = document.getElementById("exampleInputName");
-            const check = document.getElementById("customCheck");
-            const passInput = document.getElementById("exampleInputPassword");
-            if (userInput) userInput.value = savedUser;
-            if (check && isRememberedAdmin) check.checked = true;
-            if (passInput) passInput.focus();
-        }
-    })();
-
-    document.getElementById("loginForm").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const errorBox = document.getElementById("loginError");
-        const submitButton = form.querySelector('button[type="submit"]');
-        errorBox.textContent = "";
-        submitButton.disabled = true;
-
-        try {
-            const rawIdentifier = form.elements.email.value.trim();
-            let identifier = rawIdentifier;
-            if (identifier && !identifier.includes("@")) {
-                identifier = `${identifier}@gmail.com`;
+                window.location.replace("siswa/");
+                return;
             }
 
-            await apiLogin({
-                email: identifier,
-                password: form.elements.password.value,
-            });
+            document.documentElement.classList.remove("session-checking");
 
-            // Handle Remember Me
-            const rememberCheckbox = form.elements.remember;
-            if (rememberCheckbox && rememberCheckbox.checked) {
-                localStorage.setItem("ypn_remember_admin_user", rawIdentifier);
-                localStorage.setItem("ypn_remember_admin_flag", "true");
-            } else {
-                localStorage.removeItem("ypn_remember_admin_user");
-                localStorage.removeItem("ypn_remember_admin_flag");
+            if (savedNis) {
+                const nisInput = document.getElementById("studentNis");
+                const check = document.getElementById("customCheck");
+                if (nisInput) nisInput.value = savedNis;
+                if (check && isRemembered) check.checked = true;
             }
+        })();
 
-            window.location.href = "admin/dashboard/";
-        } catch (error) {
-            errorBox.textContent = error.message;
-        } finally {
-            submitButton.disabled = false;
-        }
-    });
+        document.getElementById("studentLoginForm").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const errorBox = document.getElementById("studentLoginError");
+            const submitButton = document.getElementById("studentLoginButton");
+            const nis = form.elements.nis.value.trim();
+            errorBox.textContent = "";
+            submitButton.disabled = true;
+
+            try {
+                if (!/^[A-Za-z0-9._-]{1,50}$/.test(nis)) {
+                    throw new Error("NIS hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.");
+                }
+
+                const config = window.SUPABASE_CONFIG;
+                if (!config?.url || !config?.anonKey) {
+                    throw new Error("Konfigurasi Supabase belum siap.");
+                }
+
+                if (!window.supabase?.createClient) {
+                    throw new Error("Library Supabase belum dimuat.");
+                }
+
+                const client = window.supabase.createClient(config.url, config.anonKey);
+                const { data: nisExists, error } = await client
+                    .rpc("student_nis_exists", { p_nis: nis });
+
+                if (error) {
+                    if (error.code === "PGRST202" || error.code === "42883") {
+                        throw new Error("Fungsi pengecekan NIS belum tersedia. Jalankan SQL pada supabase-student-exam-policy.sql terlebih dahulu.");
+                    }
+                    throw new Error(error.message || "Gagal mengecek NIS siswa.");
+                }
+
+                if (nisExists !== true) {
+                    throw new Error("NIS tidak ditemukan. Silakan cek kembali NIS Anda.");
+                }
+
+                // Handle Remember Me Siswa
+                const rememberCheckbox = form.elements.remember;
+                if (rememberCheckbox && rememberCheckbox.checked) {
+                    localStorage.setItem("ypn_remember_student_nis", nis);
+                    localStorage.setItem("ypn_remember_student_flag", "true");
+                } else {
+                    localStorage.removeItem("ypn_remember_student_nis");
+                    localStorage.removeItem("ypn_remember_student_flag");
+                }
+
+                sessionStorage.setItem("ypn_student_nis", nis);
+                window.location.replace("siswa/");
+            } catch (error) {
+                errorBox.textContent = error.message;
+                submitButton.disabled = false;
+            }
+        });
     </script>
-
-    <!-- Bootstrap core JavaScript-->
-    <script src="assets/vendor/jquery/jquery.min.js"></script>
-    <script src="assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-
-    <!-- Core plugin JavaScript-->
-    <script src="assets/vendor/jquery-easing/jquery.easing.min.js"></script>
-
-    <!-- Custom scripts for all pages-->
-    <script src="assets/js/sb-admin-2.min.js"></script>
 </body>
+
 </html>

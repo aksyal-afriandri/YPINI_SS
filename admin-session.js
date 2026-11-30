@@ -365,7 +365,7 @@ function setupLogoutTriggers(loginPath) {
 
 window.adminSessionError = "";
 window.adminSessionReady = new Promise((resolve) => {
-  const loginPath = document.body.dataset.loginPath || "../../../index.html";
+  const loginPath = document.body.dataset.loginPath || "../../../login-admin.html";
   const checkSession = async () => {
     let isAuthorized = false;
     setupLogoutTriggers(loginPath);
