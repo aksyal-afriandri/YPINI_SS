@@ -385,14 +385,23 @@
 					<div class="card shadow mb-4">
 						<div class="card-header py-3 d-flex align-items-center justify-content-between">
 							<h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-list mr-1"></i>Daftar Pengerjaan Siswa</h6>
-							<span class="small text-muted" id="tableFilterSummary">Menampilkan seluruh data</span>
-						</div>
+							<div class="d-flex align-items-center flex-wrap justify-content-end">
+<span class="small text-muted mr-3" id="tableFilterSummary">Menampilkan seluruh data</span>
+<span class="small font-weight-bold text-primary mr-2" id="bulkSelectedInfo" style="display:none;"></span>
+<button type="button" class="btn btn-sm btn-success" id="btnBulkFinalize" disabled title="Centang siswa berstatus Perlu Dinilai pada tabel, lalu klik tombol ini">
+<i class="fas fa-check-double mr-1"></i>Finalisasi Terpilih <span id="bulkFinalizeCount">(0)</span>
+</button>
+</div>
+</div>
 						<div class="card-body p-0">
 							<div class="table-responsive">
 								<table class="table table-hover table-striped mb-0" id="submissionsTable">
 									<thead class="thead-light">
 										<tr>
-											<th style="width: 60px;" data-sort-key="no" tabindex="0" title="Urutkan berdasarkan nomor">No<i class="fas fa-sort sort-icon"></i></th>
+<th class="text-center align-middle" style="width: 40px;">
+<input type="checkbox" id="chkSelectAll" title="Pilih semua yang Perlu Dinilai (sesuai filter yang tampil)" aria-label="Pilih semua">
+</th>
+<th style="width: 60px;" data-sort-key="no" tabindex="0" title="Urutkan berdasarkan nomor">No<i class="fas fa-sort sort-icon"></i></th>
 											<th data-sort-key="siswa" tabindex="0" title="Urutkan berdasarkan nama siswa">Siswa<i class="fas fa-sort sort-icon"></i></th>
 											<th data-sort-key="kelas" tabindex="0" title="Urutkan berdasarkan kelas">Kelas<i class="fas fa-sort sort-icon"></i></th>
 											<th data-sort-key="ujian" tabindex="0" title="Urutkan berdasarkan ujian & mapel">Ujian & Mapel<i class="fas fa-sort sort-icon"></i></th>
@@ -1288,9 +1297,10 @@
 			const summaryText = document.getElementById("tableFilterSummary");
 
 			if (filteredSubmissions.length === 0) {
-				if (tableBody) tableBody.innerHTML = '<tr><td colspan="8" class="text-center py-5 text-muted"><i class="fas fa-inbox fa-3x mb-3 d-block text-gray-300"></i>Tidak ada data pengerjaan ujian yang cocok dengan filter yang dipilih.</td></tr>';
+				if (tableBody) tableBody.innerHTML = '<tr><td colspan="9" class="text-center py-5 text-muted"><i class="fas fa-inbox fa-3x mb-3 d-block text-gray-300"></i>Tidak ada data pengerjaan ujian yang cocok dengan filter yang dipilih.</td></tr>';
 				if (summaryText) summaryText.textContent = "0 data ditemukan";
-				return;
+updateBulkBar();
+return;
 			}
 
 			if (summaryText) summaryText.textContent = `Menampilkan ${filteredSubmissions.length} dari total ${allSubmissions.length} pengerjaan`;
@@ -1311,7 +1321,12 @@
 
 				return `
 					<tr>
-						<td class="text-center align-middle font-weight-bold text-gray-600">${submissionSort.key === "no" ? (item._no || (index + 1)) : (index + 1)}</td>
+<td class="text-center align-middle">
+${item.status === 'dikumpulkan'
+? `<input type="checkbox" class="chk-bulk-row" data-attempt-id="${item.id}" ${selectedAttemptIds.has(String(item.id)) ? 'checked' : ''} aria-label="Pilih ${escapeHtml(item.studentName)}">`
+: `<input type="checkbox" disabled title="Hanya status Perlu Dinilai yang dapat dipilih" aria-label="Tidak dapat dipilih">`}
+</td>
+<td class="text-center align-middle font-weight-bold text-gray-600">${submissionSort.key === "no" ? (item._no || (index + 1)) : (index + 1)}</td>
 						<td class="align-middle">
 							<div class="font-weight-bold text-gray-900">
 								${escapeHtml(item.studentName)}
@@ -1371,6 +1386,114 @@
 					</tr>
 				`;
 			}).join('');
+		}
+
+				/* ==========================================================================
+		   FINALISASI MASSAL (checkbox)
+		   Hanya baris berstatus 'dikumpulkan' (Perlu Dinilai) yang bisa dicentang.
+		   Nilai yang difinalisasi = nilai_total yang tersimpan (draf guru atau skor PG otomatis).
+		   ========================================================================== */
+		const selectedAttemptIds = new Set();
+
+		function getSelectableRows() {
+			return filteredSubmissions.filter(s => s.status === 'dikumpulkan');
+		}
+
+		function updateBulkBar() {
+			const selectable = getSelectableRows();
+			const valid = new Set(selectable.map(s => String(s.id)));
+			[...selectedAttemptIds].forEach(id => { if (!valid.has(id)) selectedAttemptIds.delete(id); });
+			const n = selectedAttemptIds.size;
+			const btn = document.getElementById("btnBulkFinalize");
+			const cnt = document.getElementById("bulkFinalizeCount");
+			const info = document.getElementById("bulkSelectedInfo");
+			const all = document.getElementById("chkSelectAll");
+			if (cnt) cnt.textContent = `(${n})`;
+			if (btn) btn.disabled = n === 0;
+			if (info) {
+				info.style.display = selectable.length > 0 ? "" : "none";
+				info.textContent = `${n} dari ${selectable.length} Perlu Dinilai dipilih`;
+			}
+			if (all) {
+				all.disabled = selectable.length === 0;
+				all.checked = selectable.length > 0 && n === selectable.length;
+				all.indeterminate = n > 0 && n < selectable.length;
+			}
+		}
+
+		async function bulkFinalizeSelected() {
+			const targets = allSubmissions.filter(s => selectedAttemptIds.has(String(s.id)) && s.status === 'dikumpulkan');
+			if (targets.length === 0) return;
+
+			const btn = document.getElementById("btnBulkFinalize");
+			btn.disabled = true;
+			try {
+				const client = getSupabaseClient();
+
+				// Peringatan: siswa yang masih punya soal essay / jawaban singkat belum dinilai
+				let ungraded = 0;
+				try {
+					const examIds = [...new Set(targets.map(t => t.ujian_id))];
+					const { data: essayQs } = await client.from("soal_ujian").select("id, ujian_id, soal_type").in("ujian_id", examIds).in("soal_type", ["essay", "jawaban_singkat"]);
+					const essayByExam = new Map();
+					(essayQs || []).forEach(q => {
+						const k = String(q.ujian_id);
+						if (!essayByExam.has(k)) essayByExam.set(k, []);
+						essayByExam.get(k).push(String(q.id));
+					});
+					const attemptIds = targets.filter(t => essayByExam.has(String(t.ujian_id))).map(t => t.id);
+					if (attemptIds.length > 0) {
+						const { data: ans } = await client.from("jawaban_siswa").select("percobaan_id, soal_id, nilai_final, essay_benar").in("percobaan_id", attemptIds);
+						const gradedByAttempt = new Map();
+						(ans || []).forEach(a => {
+							const hasGrade = (a.nilai_final !== null && a.nilai_final !== undefined) || (a.essay_benar !== null && a.essay_benar !== undefined);
+							if (!hasGrade) return;
+							const k = String(a.percobaan_id);
+							if (!gradedByAttempt.has(k)) gradedByAttempt.set(k, new Set());
+							gradedByAttempt.get(k).add(String(a.soal_id));
+						});
+						targets.forEach(t => {
+							const need = essayByExam.get(String(t.ujian_id));
+							if (!need) return;
+							const got = gradedByAttempt.get(String(t.id)) || new Set();
+							if (need.some(qid => !got.has(qid))) ungraded++;
+						});
+					}
+				} catch (e) {
+					console.warn("Pengecekan essay belum dinilai gagal, lanjut tanpa peringatan:", e);
+				}
+
+				let msg = `Finalisasi nilai ${targets.length} siswa terpilih?\n\nNilai yang tersimpan saat ini (draf guru / skor otomatis) akan dikunci dan status berubah menjadi 'Sudah Dinilai'.`;
+				if (ungraded > 0) {
+					msg += `\n\nPERINGATAN: ${ungraded} siswa masih memiliki soal essay / jawaban singkat yang BELUM dinilai (dihitung 0 pada nilai saat ini).`;
+				}
+				msg += `\n\nNilai tiap siswa dapat dibuka kembali lewat menu "Buka Kembali Nilai".`;
+				if (!window.confirm(msg)) return;
+
+				const nowIso = new Date().toISOString();
+				const withScore = targets.filter(t => t.nilai_total !== null && t.nilai_total !== undefined).map(t => t.id);
+				const noScore = targets.filter(t => t.nilai_total === null || t.nilai_total === undefined);
+
+				if (withScore.length > 0) {
+					const { error } = await client.from("percobaan_ujian").update({ status: 'dinilai', updated_at: nowIso }).in("id", withScore).eq("status", "dikumpulkan");
+					if (error) throw error;
+				}
+				for (const t of noScore) {
+					const { error } = await client.from("percobaan_ujian")
+						.update({ status: 'dinilai', nilai_total: Number(t.nilai_pilihan_ganda) || 0, updated_at: nowIso })
+						.eq("id", t.id).eq("status", "dikumpulkan");
+					if (error) throw error;
+				}
+
+				selectedAttemptIds.clear();
+				showMessage(`${targets.length} nilai siswa berhasil difinalisasi.`);
+				await loadAllSubmissions();
+			} catch (err) {
+				console.error("Gagal finalisasi massal:", err);
+				alert(`Gagal memfinalisasi nilai terpilih: ${err.message}`);
+			} finally {
+				updateBulkBar();
+			}
 		}
 
 		function escapeHtml(str) {
@@ -3652,6 +3775,21 @@ _Pesan resmi dari Administrasi Sistem Ujian NISS_`;
 				document.getElementById("searchKeyword").value = "";
 				applyFilters();
 			});
+
+			document.getElementById("submissionsTable").addEventListener("change", (e) => {
+				if (e.target.id === "chkSelectAll") {
+					getSelectableRows().forEach(s => {
+						if (e.target.checked) selectedAttemptIds.add(String(s.id)); else selectedAttemptIds.delete(String(s.id));
+					});
+					document.querySelectorAll(".chk-bulk-row").forEach(c => { c.checked = e.target.checked; });
+					updateBulkBar();
+				} else if (e.target.classList.contains("chk-bulk-row")) {
+					const id = String(e.target.dataset.attemptId);
+					if (e.target.checked) selectedAttemptIds.add(id); else selectedAttemptIds.delete(id);
+					updateBulkBar();
+				}
+			});
+			document.getElementById("btnBulkFinalize").addEventListener("click", bulkFinalizeSelected);
 
 			document.getElementById("submissionsTable").addEventListener("click", (e) => {
 				const btn = e.target.closest("[data-action]");
