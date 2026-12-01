@@ -1506,10 +1506,11 @@
 				renderReviewQuestions();
 
 				// Isi nilai akhir siswa:
-				// Jika status sudah 'dinilai' dan nilai_total ada, gunakan nilai tersimpan.
-				// Jika belum difinalisasi, nilai awal berawal dari PG yang benar dulu, lalu bertambah saat guru menceklis benar essay.
+				// Jika nilai_total sudah tersimpan (baik final maupun draf), tampilkan nilai tersimpan tersebut.
+				// nilai_total selalu terisi otomatis saat siswa mengumpulkan (= skor PG) dan ditimpa saat guru menyimpan draf/finalisasi,
+				// jadi aman dipakai untuk status 'dikumpulkan' maupun 'dinilai'. Hitung ulang hanya jika kosong.
 				const currentScores = calculateCurrentScores();
-				if (attempt.status === 'dinilai' && attempt.nilai_total !== null && attempt.nilai_total !== undefined) {
+				if (attempt.nilai_total !== null && attempt.nilai_total !== undefined) {
 					document.getElementById("inputFinalScore").value = Number(attempt.nilai_total).toFixed(2);
 				} else {
 					document.getElementById("inputFinalScore").value = currentScores.totalScore.toFixed(2);
