@@ -1089,9 +1089,8 @@
 				}
 
 				// 2. Ambil seluruh percobaan_ujian
-				const fetchAttempts = () => client
-					.from("percobaan_ujian")
-					.select(`
+				// Supabase membatasi 1 query maksimal 1000 baris, jadi data dimuat bertahap (halaman demi halaman) sampai habis.
+				const attemptSelect = `
 						id,
 						ujian_id,
 						siswa_id,
@@ -1120,11 +1119,20 @@
 								nama_pelajaran
 							)
 						)
-					`)
-					.order("id", { ascending: false });
+					`;
 
-				const { data: attempts, error } = await fetchAttempts();
-				if (error) throw error;
+				const PAGE_SIZE = 1000;
+				const attempts = [];
+				for (let from = 0; ; from += PAGE_SIZE) {
+					const { data: page, error: pageErr } = await client
+						.from("percobaan_ujian")
+						.select(attemptSelect)
+						.order("id", { ascending: false })
+						.range(from, from + PAGE_SIZE - 1);
+					if (pageErr) throw pageErr;
+					attempts.push(...(page || []));
+					if (!page || page.length < PAGE_SIZE) break;
+				}
 
 				allSubmissions = (attempts || []).map(att => {
 					const placement = placementsByStudentId.get(String(att.siswa_id));
@@ -1443,7 +1451,16 @@ ${item.status === 'dikumpulkan'
 					});
 					const attemptIds = targets.filter(t => essayByExam.has(String(t.ujian_id))).map(t => t.id);
 					if (attemptIds.length > 0) {
-						const { data: ans } = await client.from("jawaban_siswa").select("percobaan_id, soal_id, nilai_final, essay_benar").in("percobaan_id", attemptIds);
+						const ans = [];
+						for (let i = 0; i < attemptIds.length; i += 100) {
+							const chunk = attemptIds.slice(i, i + 100);
+							for (let from = 0; ; from += 1000) {
+								const { data: part, error: partErr } = await client.from("jawaban_siswa").select("percobaan_id, soal_id, nilai_final, essay_benar").in("percobaan_id", chunk).order("id").range(from, from + 999);
+								if (partErr) throw partErr;
+								ans.push(...(part || []));
+								if (!part || part.length < 1000) break;
+							}
+						}
 						const gradedByAttempt = new Map();
 						(ans || []).forEach(a => {
 							const hasGrade = (a.nilai_final !== null && a.nilai_final !== undefined) || (a.essay_benar !== null && a.essay_benar !== undefined);
@@ -1474,8 +1491,8 @@ ${item.status === 'dikumpulkan'
 				const withScore = targets.filter(t => t.nilai_total !== null && t.nilai_total !== undefined).map(t => t.id);
 				const noScore = targets.filter(t => t.nilai_total === null || t.nilai_total === undefined);
 
-				if (withScore.length > 0) {
-					const { error } = await client.from("percobaan_ujian").update({ status: 'dinilai', updated_at: nowIso }).in("id", withScore).eq("status", "dikumpulkan");
+				for (let i = 0; i < withScore.length; i += 100) {
+					const { error } = await client.from("percobaan_ujian").update({ status: 'dinilai', updated_at: nowIso }).in("id", withScore.slice(i, i + 100)).eq("status", "dikumpulkan");
 					if (error) throw error;
 				}
 				for (const t of noScore) {
