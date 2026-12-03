@@ -10,6 +10,8 @@
 	<link href="../../assets/img/logo.png" rel="icon">
 	<link href="../../assets/css/sb-admin-2.min.css" rel="stylesheet">
 	<link href="../../assets/css/theme-green.css" rel="stylesheet">
+	<link href="../../assets/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+	<link href="../../assets/css/table-paging.css" rel="stylesheet">
 	<style>
 		.modal-dialog-scrollable {
 			max-height: calc(100% - 3.5rem);
@@ -926,6 +928,9 @@
 	<script src="../../assets/vendor/jquery/jquery.min.js"></script>
 	<script src="../../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 	<script src="../../assets/js/sb-admin-2.min.js"></script>
+	<script src="../../assets/vendor/datatables/jquery.dataTables.min.js"></script>
+	<script src="../../assets/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+	<script src="../../assets/js/table-paging.js"></script>
 	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 	<script src="../../supabase-config.js"></script>
 	<script src="../../api.js"></script>
@@ -1359,11 +1364,11 @@
 		}
 
 		async function loadExams() {
-			examRows.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Memuat ujian...</td></tr>';
-			const { data, error } = await client.from("ujian")
-				.select("*, data_pelajaran(nama_pelajaran)").order("created_at", { ascending: false });
-			if (error) throw error;
-			let rawExams = data || [];
+			TablePager.setRows(document.getElementById("examTable"), '<tr><td colspan="7" class="text-center text-muted py-4">Memuat ujian...</td></tr>');
+			let rawExams = await fetchAllRowsPaged(() => client.from("ujian")
+				.select("*, data_pelajaran(nama_pelajaran)")
+				.order("created_at", { ascending: false })
+				.order("id", { ascending: false }));
 
 			// Konsep 2: Batasi akses guru berdasarkan relasi mapel dan kelas
 			if (window.currentUserRole === "guru") {
@@ -1494,10 +1499,10 @@
 						: (window.currentUserRole === "guru"
 							? 'Belum ada ujian untuk mata pelajaran dan kelas yang Anda ampu.'
 							: 'Belum ada ujian. Buat ujian pertama untuk mulai mengatur jadwal dan soal.'));
-				examRows.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">${emptyMsg}</td></tr>`;
+				TablePager.setRows(document.getElementById("examTable"), `<tr><td colspan="7" class="text-center text-muted py-4">${emptyMsg}</td></tr>`);
 				return;
 			}
-			examRows.innerHTML = filteredExams.map((exam) => {
+			const examRowsHtml = filteredExams.map((exam) => {
 				const status = examStatus(exam);
 				const subjectName = exam.data_pelajaran?.nama_pelajaran || subjects.find((subject) => subject.id === exam.pelajaran_id)?.nama_pelajaran || "-";
 				const isArchived = exam.is_archived;
@@ -1544,6 +1549,8 @@
 					</td>
 				</tr>`;
 			}).join("");
+			// Filter/pencarian ujian sudah ada di atas tabel, jadi DataTables hanya untuk pagination
+			TablePager.setRows(document.getElementById("examTable"), examRowsHtml);
 		}
 
 		function setQuestionType(type) {
@@ -1723,10 +1730,10 @@
 			}
 
 			if (!questions.length) {
-				questionRows.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Tambahkan soal untuk ujian ini.</td></tr>';
+				TablePager.setRows(document.getElementById("questionTable"), '<tr><td colspan="6" class="text-center text-muted py-4">Tambahkan soal untuk ujian ini.</td></tr>');
 				return;
 			}
-			questionRows.innerHTML = questions.map((question) => {
+			const questionRowsHtml = questions.map((question) => {
 				let urls = [];
 				if (Array.isArray(question.gambar_urls) && question.gambar_urls.length > 0) {
 					urls = question.gambar_urls.filter(Boolean);
@@ -1767,6 +1774,7 @@
 					</td>
 				</tr>`;
 			}).join("");
+			TablePager.setRows(document.getElementById("questionTable"), questionRowsHtml, { searching: true });
 		}
 
 		async function autoBalanceQuestionWeights() {
@@ -3966,7 +3974,7 @@
 				await loadExams();
 			} catch (error) {
 				showMessage(error.message, "danger");
-				examRows.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Gagal memuat data. Pastikan schema ujian sudah dijalankan dan akun memiliki role admin atau guru.</td></tr>';
+				TablePager.setRows(document.getElementById("examTable"), '<tr><td colspan="7" class="text-center text-danger py-4">Gagal memuat data. Pastikan schema ujian sudah dijalankan dan akun memiliki role admin atau guru.</td></tr>');
 			}
 		});
 	</script>

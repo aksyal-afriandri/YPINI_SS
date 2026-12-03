@@ -1,0 +1,20 @@
+/* Tampilan DataTables untuk tabel yang dirender lewat JavaScript (TablePager) */
+.table-pager.dataTables_wrapper > .row:first-child,
+.table-pager.dataTables_wrapper > .row:last-child {
+  margin-left: 0;
+  margin-right: 0;
+  padding-top: .5rem;
+  padding-bottom: .5rem;
+}
+.table-pager.dataTables_wrapper > .row > [class*="col-"] { padding-left: 0; padding-right: 0; }
+.table-pager.table-pager-flush.dataTables_wrapper > .row > [class*="col-"] { padding-left: .75rem; padding-right: .75rem; }
+.table-pager .dataTables_length label,
+.table-pager .dataTables_filter label { margin-bottom: 0; font-size: .85rem; }
+.table-pager .dataTables_info { font-size: .85rem; padding-top: .6rem; }
+.table-pager .dataTables_paginate { padding-top: .2rem; }
+.table-pager .dataTables_filter input { margin-left: .4rem; }
+@media (max-width: 767.98px) {
+  .table-pager .dataTables_info,
+  .table-pager .dataTables_paginate { text-align: center !important; }
+  .table-pager .dataTables_paginate .pagination { justify-content: center; }
+}

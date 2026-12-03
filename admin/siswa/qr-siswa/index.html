@@ -659,11 +659,12 @@
                 const [studentResult, classResult, membershipResult] = await Promise.all([
                     apiGet("/data/siswa"),
                     apiGet("/data/kelas"),
-                    client.from("siswa_kelas_tahun_ajaran")
+                    fetchAllRowsPaged(() => client.from("siswa_kelas_tahun_ajaran")
                         .select("kelas_tahun_ajaran_id, siswa_id")
-                        .eq("tahun_ajaran_id", yearId),
+                        .eq("tahun_ajaran_id", yearId)
+                        .order("id", { ascending: true }))
+                        .then((data) => ({ data })),
                 ]);
-                if (membershipResult.error) throw membershipResult.error;
                 students = (studentResult.data || []).sort((left, right) =>
                     String(left.nama || "").localeCompare(String(right.nama || ""), "id"));
                 classes = (classResult.data || []).sort((left, right) =>

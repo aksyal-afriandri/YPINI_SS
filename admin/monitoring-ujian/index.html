@@ -13,6 +13,8 @@
 	<link href="../../assets/css/theme-green.css" rel="stylesheet">
 	<link rel="icon" type="image/x-icon" href="../../assets/img/logo.png">
 
+	<link href="../../assets/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+	<link href="../../assets/css/table-paging.css" rel="stylesheet">
 	<style>
 		.badge-status {
 			font-size: 0.82rem;
@@ -254,7 +256,7 @@
 							<div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top">
 								<div id="monitoringRoleNotice" class="small text-muted py-1"></div>
 								<div class="custom-control custom-checkbox small py-1">
-									<input type="checkbox" class="custom-control-input" id="checkShowFinishedExams">
+									<input type="checkbox" class="custom-control-input" id="checkShowFinishedExams" checked>
 									<label class="custom-control-label text-muted font-italic" for="checkShowFinishedExams">
 										Tampilkan juga ujian yang sudah selesai
 									</label>
@@ -346,6 +348,9 @@
 	<script src="../../assets/js/sb-admin-2.min.js"></script>
 
 	<!-- Supabase API & Session -->
+	<script src="../../assets/vendor/datatables/jquery.dataTables.min.js"></script>
+	<script src="../../assets/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+	<script src="../../assets/js/table-paging.js"></script>
 	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 	<script src="../../supabase-config.js"></script>
 	<script src="../../api.js"></script>
@@ -445,7 +450,51 @@
 			const numMatch = clean.match(/\b(\d{1,2})\b/) || clean.match(/(?:kelas\s*)?(\d{1,2})/i);
 			if (numMatch) return String(parseInt(numMatch[1], 10));
 
+			// Romawi menempel dengan huruf rombel, misal "VIIA", "VIIIB", "IXC"
+			const romanMap = { VIII: "8", VII: "7", XII: "12", XI: "11", IX: "9", VI: "6", IV: "4", III: "3", II: "2", X: "10", V: "5", I: "1" };
+			const romanGlued = clean.toUpperCase().match(/^(VIII|VII|XII|XI|IX|VI|IV|III|II|X|V|I)[A-Z]?$/);
+			if (romanGlued) return romanMap[romanGlued[1]];
+
 			return "";
+		}
+
+		// ---- Helper: ambil SEMUA baris (melewati batas 1000 baris per request Supabase) ----
+		const FETCH_PAGE_SIZE = 1000;
+		async function fetchAllRows(buildQuery) {
+			const all = [];
+			for (let from = 0; ; from += FETCH_PAGE_SIZE) {
+				const { data, error } = await buildQuery().range(from, from + FETCH_PAGE_SIZE - 1);
+				if (error) throw error;
+				const rows = data || [];
+				all.push(...rows);
+				if (rows.length < FETCH_PAGE_SIZE) break;
+			}
+			return all;
+		}
+
+		function normalizeClassName(s) {
+			return String(s || "").toUpperCase().replace(/[\s\-_.]/g, "");
+		}
+
+		function getClassTingkat(namaKelas, jenjang) {
+			return extractTingkat(namaKelas) || extractTingkat(jenjang) || "";
+		}
+
+		// Apakah ujian ini ditujukan untuk kelas tertentu?
+		function examMatchesClass(exam, namaKelas, jenjang) {
+			if (!exam) return true;
+			const tKelas = (exam.target_kelas || "").trim().toUpperCase();
+			const tTingkat = (exam.target_tingkat || "").trim().toUpperCase();
+
+			if (tKelas && tKelas !== "SEMUA") {
+				const allowed = tKelas.split(",").map(c => normalizeClassName(c)).filter(Boolean);
+				const full = normalizeClassName([jenjang, namaKelas].filter(Boolean).join(" "));
+				return allowed.includes(normalizeClassName(namaKelas)) || allowed.includes(full);
+			}
+			if (tTingkat && tTingkat !== "SEMUA") {
+				return getClassTingkat(namaKelas, jenjang) === tTingkat;
+			}
+			return true;
 		}
 
 		async function detectGuruAndWalasStatus() {
@@ -580,12 +629,19 @@
 			if (selectedSubjectId) {
 				examsToShow = examsToShow.filter(u => String(u.pelajaran_id) === String(selectedSubjectId));
 			}
+			// Filter ujian berdasarkan kelas yang dipilih (hanya ujian yang ditujukan ke kelas tsb)
+			if (selectedClassId) {
+				const cls = allClasses.find(c => String(c.id) === String(selectedClassId));
+				if (cls) {
+					examsToShow = examsToShow.filter(u => examMatchesClass(u, cls.nama_kelas, cls.jenjang));
+				}
+			}
 
 			if (!examsToShow.length) {
-				selectExam.innerHTML = '<option value="">(Tidak ada ujian aktif yang sesuai filter)</option>';
+				selectExam.innerHTML = '<option value="">(Tidak ada ujian yang sesuai filter)</option>';
 				currentSelectedExam = null;
 				updateExamInfoBanner();
-				document.getElementById("monitoringTableBody").innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted"><i class="fas fa-info-circle mr-1"></i>Tidak ada ujian yang sedang berlangsung atau terjadwal untuk filter ini.</td></tr>';
+				TablePager.setRows(document.getElementById("monitoringTable"), '<tr><td colspan="8" class="text-center py-4 text-muted"><i class="fas fa-info-circle mr-1"></i>Tidak ada ujian yang sedang berlangsung atau terjadwal untuk filter ini. Centang "Tampilkan ujian selesai" bila ujian sudah ditutup.</td></tr>');
 				document.getElementById("statTotalStudents").textContent = "0";
 				document.getElementById("statActiveStudents").textContent = "0";
 				document.getElementById("statFinishedStudents").textContent = "0";
@@ -643,12 +699,12 @@
 				renderRoleNotice();
 
 				// 2. Ambil seluruh data ujian
-				const { data: exams, error: exErr } = await client
+				// (dipaginasi agar tidak terpotong batas 1000 baris)
+				const exams = await fetchAllRows(() => client
 					.from("ujian")
 					.select("*, data_pelajaran(id, nama_pelajaran)")
-					.order("dibuka_at", { ascending: false });
-
-				if (exErr) throw exErr;
+					.order("dibuka_at", { ascending: false })
+					.order("id", { ascending: false }));
 				allRawExams = exams || [];
 
 				// 3. Terapkan filter hak akses & filter ujian selesai/arsip
@@ -660,11 +716,12 @@
 
 				// 5. Update dropdown kelas
 				if (activeAcademicYearId) {
-					const { data: classesData } = await client
+					const classesData = await fetchAllRows(() => client
 						.from("kelas_tahun_ajaran")
 						.select("id, jenjang, nama_kelas, kelas_id")
 						.eq("tahun_ajaran_id", activeAcademicYearId)
-						.order("nama_kelas");
+						.order("nama_kelas")
+						.order("id"));
 					allClasses = classesData || [];
 
 					// Jika guru pengampu biasa (bukan walas), batasi kelas ke kelas yang diampu
@@ -727,24 +784,25 @@
 
 			try {
 				// 1. Ambil daftar siswa yang terdaftar di kelas (tahun ajaran aktif)
-				let studentQuery = client
-					.from("siswa_kelas_tahun_ajaran")
-					.select(`
-						siswa_id,
-						kelas_tahun_ajaran_id,
-						kelas_tahun_ajaran ( id, jenjang, nama_kelas ),
-						data_siswa ( id, nis, nama, photo_path )
-					`);
-
-				if (activeAcademicYearId) {
-					studentQuery = studentQuery.eq("tahun_ajaran_id", activeAcademicYearId);
-				}
-				if (selectedClassId) {
-					studentQuery = studentQuery.eq("kelas_tahun_ajaran_id", selectedClassId);
-				}
-
-				const { data: studentsData, error: stuErr } = await studentQuery;
-				if (stuErr) throw stuErr;
+				// Dipaginasi agar semua siswa terambil (tidak terpotong 1000 baris)
+				const studentsData = await fetchAllRows(() => {
+					let q = client
+						.from("siswa_kelas_tahun_ajaran")
+						.select(`
+							id,
+							siswa_id,
+							kelas_tahun_ajaran_id,
+							kelas_tahun_ajaran ( id, jenjang, nama_kelas ),
+							data_siswa ( id, nis, nama, photo_path )
+						`);
+					if (activeAcademicYearId) {
+						q = q.eq("tahun_ajaran_id", activeAcademicYearId);
+					}
+					if (selectedClassId) {
+						q = q.eq("kelas_tahun_ajaran_id", selectedClassId);
+					}
+					return q.order("id", { ascending: true });
+				});
 
 				// Format siswa
 				let studentList = (studentsData || [])
@@ -755,27 +813,14 @@
 						photo_path: s.data_siswa?.photo_path,
 						classId: s.kelas_tahun_ajaran_id,
 						rawClassName: s.kelas_tahun_ajaran?.nama_kelas || "",
+						jenjang: s.kelas_tahun_ajaran?.jenjang || "",
 						className: s.kelas_tahun_ajaran ? [s.kelas_tahun_ajaran.jenjang, s.kelas_tahun_ajaran.nama_kelas].filter(Boolean).join(" - ") : "-"
 					}))
 					.sort((a, b) => a.nama.localeCompare(b.nama));
 
 				// Jika ujian memiliki target kelas atau target tingkat spesifik dan filter kelas tidak dipilih secara spesifik
-				if (!selectedClassId && currentSelectedExam) {
-					const tKelas = (currentSelectedExam.target_kelas || "").trim().toUpperCase();
-					const tTingkat = (currentSelectedExam.target_tingkat || "").trim().toUpperCase();
-
-					if (tKelas && tKelas !== "SEMUA") {
-						const allowed = tKelas.split(",").map(c => c.trim().toUpperCase());
-						studentList = studentList.filter(s => {
-							const nameUpper = String(s.rawClassName).trim().toUpperCase();
-							return allowed.includes(nameUpper) || allowed.some(al => String(s.className).toUpperCase().includes(al));
-						});
-					} else if (tTingkat && tTingkat !== "SEMUA") {
-						studentList = studentList.filter(s => {
-							const sTingkat = extractTingkat(s.rawClassName || s.className);
-							return sTingkat === tTingkat;
-						});
-					}
+				if (currentSelectedExam) {
+					studentList = studentList.filter(s => examMatchesClass(currentSelectedExam, s.rawClassName, s.jenjang));
 				}
 
 				// Jika guru pengampu biasa (bukan walas) memiliki daftar kelas terbatas dan filter kelas Semua
@@ -789,12 +834,11 @@
 				allStudentsInYear = studentList;
 
 				// 2. Ambil data pengerjaan (percobaan_ujian) untuk ujian yang dipilih
-				const { data: attempts, error: attErr } = await client
+				const attempts = await fetchAllRows(() => client
 					.from("percobaan_ujian")
 					.select("id, ujian_id, siswa_id, status, mulai_at, dikumpulkan_at, nilai_total")
-					.eq("ujian_id", currentSelectedExam.id);
-
-				if (attErr) throw attErr;
+					.eq("ujian_id", currentSelectedExam.id)
+					.order("id", { ascending: true }));
 
 				attemptsMap.clear();
 				(attempts || []).forEach(att => {
@@ -882,11 +926,11 @@
 			});
 
 			if (!filteredList.length) {
-				tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada siswa yang sesuai dengan filter.</td></tr>';
+				TablePager.setRows(document.getElementById("monitoringTable"), '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada siswa yang sesuai dengan filter.</td></tr>');
 				return;
 			}
 
-			tbody.innerHTML = filteredList.map((item, index) => {
+			const rowsHtml = filteredList.map((item, index) => {
 				let statusBadge = "";
 				let timeCol = "-";
 				let remainingCol = "-";
@@ -942,6 +986,8 @@
 					</tr>
 				`;
 			}).join('');
+
+			TablePager.setRows(document.getElementById("monitoringTable"), rowsHtml, { searching: true, flush: true });
 		}
 
 		async function handleResetAttempt(attemptId, studentName) {
@@ -999,7 +1045,8 @@
 			// Event listener dropdown Kelas
 			document.getElementById("selectClass").addEventListener("change", (e) => {
 				selectedClassId = e.target.value;
-				loadMonitoringData();
+				// Daftar ujian ikut menyesuaikan kelas yang dipilih, lalu muat data siswa
+				renderExamSelectOptions();
 			});
 
 			// Event listener filter Status

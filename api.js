@@ -30,6 +30,37 @@ function getSupabaseClient() {
   return supabaseClient;
 }
 
+// Supabase membatasi 1000 baris per request. Fungsi ini mengambil SEMUA baris
+// dengan mengulang request per halaman. buildQuery harus mengembalikan query baru
+// pada setiap pemanggilan dan sebaiknya memakai .order() yang stabil (mis. id).
+const SUPABASE_PAGE_SIZE = 1000;
+async function fetchAllRowsPaged(buildQuery) {
+  const all = [];
+  for (let from = 0; ; from += SUPABASE_PAGE_SIZE) {
+    const { data, error } = await buildQuery().range(from, from + SUPABASE_PAGE_SIZE - 1);
+    if (error) throw error;
+    const rows = data || [];
+    all.push(...rows);
+    if (rows.length < SUPABASE_PAGE_SIZE) break;
+  }
+  return all;
+}
+
+// Pecah daftar id agar URL .in(...) tidak terlalu panjang pada kelas/sekolah besar.
+function chunkIds(ids, size = 200) {
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size));
+  return chunks;
+}
+
+async function fetchAllRowsSafe(buildQuery) {
+  try {
+    return await fetchAllRowsPaged(buildQuery);
+  } catch (error) {
+    throwSupabaseError(error);
+  }
+}
+
 function throwSupabaseError(error) {
   if (error?.code === "23505") {
     throw new Error("Data dengan NIS atau NIP tersebut sudah terdaftar.");
@@ -248,33 +279,33 @@ async function apiGet(path) {
   const { resource } = parseDataPath(path);
   if (resource === "kelas") {
     const yearId = await getActiveAcademicYearId();
-    const { data, error } = await getSupabaseClient().from("kelas_tahun_ajaran")
+    const data = await fetchAllRowsSafe(() => getSupabaseClient().from("kelas_tahun_ajaran")
       .select("id, kelas_id, jenjang, nama_kelas")
       .eq("tahun_ajaran_id", yearId)
-      .order("nama_kelas", { ascending: true });
-    if (error) throwSupabaseError(error);
+      .order("nama_kelas", { ascending: true })
+      .order("id", { ascending: true }));
     return { data };
   }
 
   if (resource === "guru") {
-    let { data, error } = await getSupabaseClient()
-      .from("data_guru")
-      .select("id, nip, nama, pelajaran_id, pelajaran_ids, kelas_list, data_pelajaran(id, nama_pelajaran)")
-      .order("id", { ascending: true });
-    if (error) {
-      const fallback = await getSupabaseClient()
+    let data;
+    try {
+      data = await fetchAllRowsPaged(() => getSupabaseClient()
+        .from("data_guru")
+        .select("id, nip, nama, pelajaran_id, pelajaran_ids, kelas_list, data_pelajaran(id, nama_pelajaran)")
+        .order("id", { ascending: true }));
+    } catch (_) {
+      data = await fetchAllRowsSafe(() => getSupabaseClient()
         .from("data_guru")
         .select("*")
-        .order("id", { ascending: true });
-      if (fallback.error) throwSupabaseError(fallback.error);
-      data = fallback.data;
+        .order("id", { ascending: true }));
     }
 
     // Load map of all pelajaran for multiple subjects mapping
     let allSubjects = [];
     try {
-      const { data: pData } = await getSupabaseClient().from("data_pelajaran").select("id, nama_pelajaran");
-      allSubjects = pData || [];
+      allSubjects = await fetchAllRowsPaged(() => getSupabaseClient().from("data_pelajaran")
+        .select("id, nama_pelajaran").order("id", { ascending: true }));
     } catch (_) {}
     const subjectMap = new Map(allSubjects.map((s) => [Number(s.id), s.nama_pelajaran]));
 
@@ -298,12 +329,11 @@ async function apiGet(path) {
     return { data: records };
   }
 
-  const { data, error } = await getSupabaseClient()
+  const data = await fetchAllRowsSafe(() => getSupabaseClient()
     .from(resourceTable(resource))
     .select("*")
-    .order("id", { ascending: true });
+    .order("id", { ascending: true }));
 
-  if (error) throwSupabaseError(error);
   const records = resource === "siswa"
     ? data.map((record) => ({ ...record, photo_endpoint: record.photo_path }))
     : data;
@@ -324,17 +354,17 @@ async function getActiveAcademicYearId() {
 
 async function getAcademicYearPlacements({ classYearId = null, attendanceDate = null } = {}) {
   const yearId = await getActiveAcademicYearId();
-  let query = getSupabaseClient().from("siswa_kelas_tahun_ajaran")
-    .select("id, siswa_id, kelas_tahun_ajaran_id, tanggal_mulai")
-    .eq("tahun_ajaran_id", yearId);
-  if (classYearId) query = query.eq("kelas_tahun_ajaran_id", classYearId);
-  if (attendanceDate) {
-    query = query.lte("tanggal_mulai", attendanceDate)
-      .or(`tanggal_selesai.is.null,tanggal_selesai.gte.${attendanceDate}`);
-  }
-  const { data, error } = await query;
-  if (error) throwSupabaseError(error);
-  return data;
+  return fetchAllRowsSafe(() => {
+    let query = getSupabaseClient().from("siswa_kelas_tahun_ajaran")
+      .select("id, siswa_id, kelas_tahun_ajaran_id, tanggal_mulai")
+      .eq("tahun_ajaran_id", yearId);
+    if (classYearId) query = query.eq("kelas_tahun_ajaran_id", classYearId);
+    if (attendanceDate) {
+      query = query.lte("tanggal_mulai", attendanceDate)
+        .or(`tanggal_selesai.is.null,tanggal_selesai.gte.${attendanceDate}`);
+    }
+    return query.order("id", { ascending: true });
+  });
 }
 
 async function apiGetAcademicYearSettings() {
@@ -478,14 +508,17 @@ async function apiGetTodayAttendance(classId = null, attendanceDate = attendance
   const placementIds = [...new Set(placements.map((placement) => placement.id))];
   if (!placementIds.length) return { data: [] };
 
-  let query = client.from("absensi")
-    .select("id, tanggal, waktu_scan, status, data_siswa(id, nis, nama, no_wa)")
-    .eq("tanggal", attendanceDate)
-    .in("siswa_kelas_tahun_ajaran_id", placementIds)
-    .order("waktu_scan", { ascending: false });
-
-  const { data, error } = await query;
-  if (error) throwSupabaseError(error);
+  const data = [];
+  for (const idChunk of chunkIds(placementIds)) {
+    const rows = await fetchAllRowsSafe(() => client.from("absensi")
+      .select("id, tanggal, waktu_scan, status, data_siswa(id, nis, nama, no_wa)")
+      .eq("tanggal", attendanceDate)
+      .in("siswa_kelas_tahun_ajaran_id", idChunk)
+      .order("waktu_scan", { ascending: false })
+      .order("id", { ascending: true }));
+    data.push(...rows);
+  }
+  data.sort((a, b) => String(b.waktu_scan || "").localeCompare(String(a.waktu_scan || "")));
   return { data };
 }
 
@@ -504,38 +537,27 @@ async function apiGetMonthlyAttendance(classId, year, month) {
   if (!placementIds.length) return { students: [], records: [] };
 
   const students = [];
-  const studentPageSize = 1000;
-  for (let offset = 0; ; offset += studentPageSize) {
-    let studentsQuery = client.from("data_siswa").select("id, nis, nama, no_wa")
-      .order("nama").order("id", { ascending: true })
-      .range(offset, offset + studentPageSize - 1);
-    studentsQuery = studentsQuery.in("id", studentIds);
-    const { data: page, error: studentsError } = await studentsQuery;
-    if (studentsError) throwSupabaseError(studentsError);
-    students.push(...page);
-    if (page.length < studentPageSize) break;
+  for (const idChunk of chunkIds(studentIds)) {
+    const rows = await fetchAllRowsSafe(() => client.from("data_siswa").select("id, nis, nama, no_wa")
+      .in("id", idChunk)
+      .order("nama").order("id", { ascending: true }));
+    students.push(...rows);
   }
+  students.sort((a, b) => String(a.nama || "").localeCompare(String(b.nama || ""), "id"));
 
   const monthStart = `${numericYear}-${String(numericMonth).padStart(2, "0")}-01`;
   const daysInMonth = new Date(numericYear, numericMonth, 0).getDate();
   const monthEnd = `${numericYear}-${String(numericMonth).padStart(2, "0")}-${daysInMonth}`;
   const records = [];
-  const pageSize = 1000;
-
-  for (let offset = 0; ; offset += pageSize) {
-    let recordsQuery = client.from("absensi")
+  for (const idChunk of chunkIds(placementIds)) {
+    const rows = await fetchAllRowsSafe(() => client.from("absensi")
       .select("id, siswa_id, tanggal, waktu_scan, status")
       .gte("tanggal", monthStart)
       .lte("tanggal", monthEnd)
+      .in("siswa_kelas_tahun_ajaran_id", idChunk)
       .order("tanggal", { ascending: true })
-      .order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    recordsQuery = recordsQuery.in("siswa_kelas_tahun_ajaran_id", placementIds);
-
-    const { data: page, error: recordsError } = await recordsQuery;
-    if (recordsError) throwSupabaseError(recordsError);
-    records.push(...page);
-    if (page.length < pageSize) break;
+      .order("id", { ascending: true }));
+    records.push(...rows);
   }
 
   return { students, records, daysInMonth };

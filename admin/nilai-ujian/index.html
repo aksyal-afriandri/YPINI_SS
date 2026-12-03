@@ -10,6 +10,8 @@
 	<link href="../../assets/img/logo.png" rel="icon">
 	<link href="../../assets/css/sb-admin-2.min.css" rel="stylesheet">
 	<link href="../../assets/css/theme-green.css" rel="stylesheet">
+	<link href="../../assets/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+	<link href="../../assets/css/table-paging.css" rel="stylesheet">
 	<style>
 		.badge-status { font-size: 0.82rem; padding: 0.4em 0.7em; }
 		.option-row { border: 1px solid #e3e6f0; border-radius: 6px; padding: 8px 12px; margin-bottom: 6px; transition: all .2s; }
@@ -772,6 +774,9 @@
 	<script src="../../assets/js/sb-admin-2.min.js"></script>
 
 	<!-- Library SheetJS untuk Export Excel -->
+	<script src="../../assets/vendor/datatables/jquery.dataTables.min.js"></script>
+	<script src="../../assets/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+	<script src="../../assets/js/table-paging.js"></script>
 	<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 	<!-- JSZip, html2canvas & jsPDF untuk Export Berkas PDF ke ZIP -->
@@ -1008,20 +1013,17 @@
 			try {
 				const client = getSupabaseClient();
 				if (!allExams || allExams.length === 0) {
-					const { data, error } = await client
-						.from("ujian")
-						.select("id, nama_ujian, pelajaran_id, aktif, target_tingkat, target_kelas, data_pelajaran(nama_pelajaran)")
-						.order("id", { ascending: false });
-					if (error) {
+					try {
+						allExams = await fetchAllRowsPaged(() => client
+							.from("ujian")
+							.select("id, nama_ujian, pelajaran_id, aktif, target_tingkat, target_kelas, data_pelajaran(nama_pelajaran)")
+							.order("id", { ascending: false }));
+					} catch (_) {
 						// Fallback jika kolom target_tingkat belum ada
-						const fallbackRes = await client
+						allExams = await fetchAllRowsPaged(() => client
 							.from("ujian")
 							.select("id, nama_ujian, pelajaran_id, aktif, data_pelajaran(nama_pelajaran)")
-							.order("id", { ascending: false });
-						if (fallbackRes.error) throw fallbackRes.error;
-						allExams = fallbackRes.data || [];
-					} else {
-						allExams = data || [];
+							.order("id", { ascending: false }));
 					}
 				}
 
@@ -1062,7 +1064,7 @@
 
 		async function loadAllSubmissions() {
 			const tableBody = document.getElementById("submissionsTableBody");
-			tableBody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin mr-2"></i>Mengambil data pengerjaan ujian siswa...</td></tr>';
+			TablePager.setRows(document.getElementById("submissionsTable"), '<tr><td colspan="10" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin mr-2"></i>Mengambil data pengerjaan ujian siswa...</td></tr>');
 
 			try {
 				const client = getSupabaseClient();
@@ -1071,10 +1073,11 @@
 				// 1. Ambil penempatan kelas siswa untuk tahun ajaran aktif
 				const placementsByStudentId = new Map();
 				if (activeAcademicYearId) {
-					const { data: placements } = await client
+					const placements = await fetchAllRowsPaged(() => client
 						.from("siswa_kelas_tahun_ajaran")
-						.select("siswa_id, kelas_tahun_ajaran_id, kelas_tahun_ajaran(id, jenjang, nama_kelas)")
-						.eq("tahun_ajaran_id", activeAcademicYearId);
+						.select("id, siswa_id, kelas_tahun_ajaran_id, kelas_tahun_ajaran(id, jenjang, nama_kelas)")
+						.eq("tahun_ajaran_id", activeAcademicYearId)
+						.order("id", { ascending: true }));
 
 					(placements || []).forEach(p => {
 						const className = p.kelas_tahun_ajaran 
@@ -1161,7 +1164,7 @@
 				applyFilters();
 			} catch (err) {
 				console.error("Gagal memuat pengerjaan ujian:", err);
-				tableBody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle mr-2"></i>Gagal memuat data: ${err.message}</td></tr>`;
+				TablePager.setRows(document.getElementById("submissionsTable"), `<tr><td colspan="10" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle mr-2"></i>Gagal memuat data: ${err.message}</td></tr>`);
 			}
 		}
 
@@ -1297,6 +1300,7 @@
 				? { key, dir: submissionSort.dir === "asc" ? "desc" : "asc" }
 				: { key, dir: "asc" };
 			applySubmissionSort();
+			TablePager.resetPage(document.getElementById("submissionsTable"));
 			renderTable();
 		}
 
@@ -1305,7 +1309,7 @@
 			const summaryText = document.getElementById("tableFilterSummary");
 
 			if (filteredSubmissions.length === 0) {
-				if (tableBody) tableBody.innerHTML = '<tr><td colspan="9" class="text-center py-5 text-muted"><i class="fas fa-inbox fa-3x mb-3 d-block text-gray-300"></i>Tidak ada data pengerjaan ujian yang cocok dengan filter yang dipilih.</td></tr>';
+				if (tableBody) TablePager.setRows(document.getElementById("submissionsTable"), '<tr><td colspan="9" class="text-center py-5 text-muted"><i class="fas fa-inbox fa-3x mb-3 d-block text-gray-300"></i>Tidak ada data pengerjaan ujian yang cocok dengan filter yang dipilih.</td></tr>');
 				if (summaryText) summaryText.textContent = "0 data ditemukan";
 updateBulkBar();
 return;
@@ -1313,7 +1317,7 @@ return;
 
 			if (summaryText) summaryText.textContent = `Menampilkan ${filteredSubmissions.length} dari total ${allSubmissions.length} pengerjaan`;
 
-			tableBody.innerHTML = filteredSubmissions.map((item, index) => {
+			const rowsHtml = filteredSubmissions.map((item, index) => {
 				let statusBadge = '';
 				if (item.status === 'dinilai') {
 					statusBadge = '<span class="badge badge-success badge-status"><i class="fas fa-check-circle mr-1"></i>Sudah Dinilai</span>';
@@ -1394,6 +1398,9 @@ ${item.status === 'dikumpulkan'
 					</tr>
 				`;
 			}).join('');
+
+			// Pencarian & pengurutan sudah ditangani filter/kolom di atas, jadi DataTables hanya untuk pagination
+			TablePager.setRows(document.getElementById("submissionsTable"), rowsHtml, { flush: true });
 		}
 
 				/* ==========================================================================
@@ -3258,12 +3265,13 @@ ${item.status === 'dikumpulkan'
 				for (let i = 0; i < attemptIds.length; i += chunkSize) {
 					if (isZipExportCancelled) throw new Error("Ekspor ZIP dibatalkan oleh pengguna.");
 					const chunk = attemptIds.slice(i, i + chunkSize);
-					const { data: ansChunk, error: aError } = await client
+					// Dipaginasi: 100 siswa x banyak soal bisa melebihi batas 1000 baris per request
+					const ansChunk = await fetchAllRowsPaged(() => client
 						.from("jawaban_siswa")
 						.select("*")
-						.in("percobaan_id", chunk);
-					if (aError) throw aError;
-					if (ansChunk) allAnswers.push(...ansChunk);
+						.in("percobaan_id", chunk)
+						.order("id", { ascending: true }));
+					allAnswers.push(...ansChunk);
 				}
 
 				const answersByAttempt = new Map();

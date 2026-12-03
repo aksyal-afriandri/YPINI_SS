@@ -18,6 +18,7 @@
     <link href="../assets/css/sb-admin-2.min.css" rel="stylesheet">
     <link href="../assets/css/theme-green.css" rel="stylesheet">
     <link href="../assets/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+    <link href="../assets/css/table-paging.css" rel="stylesheet">
 
     <style>
         .table td {
@@ -383,6 +384,9 @@
     <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="../assets/vendor/jquery-easing/jquery.easing.min.js"></script>
     <script src="../assets/js/sb-admin-2.min.js"></script>
+    <script src="../assets/vendor/datatables/jquery.dataTables.min.js"></script>
+    <script src="../assets/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+    <script src="../assets/js/table-paging.js"></script>
 
     <script src="student-session.js"></script>
     <script src="../supabase-config.js"></script>
@@ -891,7 +895,7 @@
             } catch (err) {
                 console.error("Gagal memuat nilai ujian:", err);
                 statusEl.textContent = "Gagal memuat data.";
-                tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle mr-2"></i>${escapeHtml(err.message)}</td></tr>`;
+                TablePager.setRows(document.getElementById("examScoresTable"), `<tr><td colspan="6" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle mr-2"></i>${escapeHtml(err.message)}</td></tr>`);
             }
         }
 
@@ -943,7 +947,7 @@
 
             if (displayedExamList.length === 0) {
                 statusEl.textContent = "Belum ada riwayat ujian yang selesai atau ditutup.";
-                tableBody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Belum ada data nilai ujian. Selesaikan ujian Anda terlebih dahulu.</td></tr>';
+                TablePager.setRows(document.getElementById("examScoresTable"), '<tr><td colspan="6" class="text-center py-4 text-muted">Belum ada data nilai ujian. Selesaikan ujian Anda terlebih dahulu.</td></tr>');
                 return;
             }
 
@@ -951,7 +955,7 @@
 
             if (list.length === 0) {
                 statusEl.textContent = `Menampilkan 0 dari ${displayedExamList.length} riwayat ujian.`;
-                tableBody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada data yang sesuai dengan filter. Coba ubah atau reset filter.</td></tr>';
+                TablePager.setRows(document.getElementById("examScoresTable"), '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada data yang sesuai dengan filter. Coba ubah atau reset filter.</td></tr>');
                 return;
             }
 
@@ -959,7 +963,7 @@
                 ? `Menampilkan ${list.length} riwayat ujian.`
                 : `Menampilkan ${list.length} dari ${displayedExamList.length} riwayat ujian (difilter).`;
 
-            tableBody.innerHTML = list.map((e, idx) => {
+            const scoreRowsHtml = list.map((e, idx) => {
                 const key = getExamStatusKey(e);
                 let statusBadge = '';
                 let scoreDisplay = '';
@@ -1000,6 +1004,8 @@
                         <td style="text-align: center;">${printCell}</td>
                     </tr>`;
             }).join('');
+
+            TablePager.setRows(document.getElementById("examScoresTable"), scoreRowsHtml);
         }
 
         function resetFilters() {
