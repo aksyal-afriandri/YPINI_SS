@@ -70,9 +70,11 @@
 
 
 /* ===== Submenu Sidebar (Desktop & Mobile) ===== */
+/* z-index sengaja < 1040 (backdrop modal Bootstrap) agar submenu ikut gelap saat modal terbuka,
+   tetapi tetap di atas topbar sticky (1020/1030). */
 .sidebar .nav-item .collapse,
 .sidebar .nav-item .collapsing {
-  z-index: 1050;
+  z-index: 1035;
 }
 
 .sidebar .nav-item .collapse .collapse-inner,
@@ -151,7 +153,7 @@ html, body {
     position: absolute;
     left: calc(6.5rem + 0.35rem) !important;
     top: 2px !important;
-    z-index: 1060 !important;
+    z-index: 1035 !important;
   }
 
   .sidebar .nav-item .collapse .collapse-inner {
@@ -668,7 +670,7 @@ html, body {
 
   /* Saat sidebar toggled (kecil) di desktop */
   .sidebar.toggled .nav-item .collapse {
-    z-index: 1060;
+    z-index: 1035;
   }
   .sidebar.toggled .nav-item .collapse .collapse-inner {
     min-width: 11rem;

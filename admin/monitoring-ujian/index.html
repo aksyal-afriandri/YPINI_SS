@@ -7,10 +7,10 @@
 	<title>NISS - Monitoring Ujian Siswa (Real-Time)</title>
 
 	<!-- Fonts & SB Admin 2 CSS -->
-	<link href="../../assets/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
+	<link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.3/css/all.min.css" rel="stylesheet" type="text/css">
 	<link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i" rel="stylesheet">
 	<link href="../../assets/css/sb-admin-2.min.css" rel="stylesheet">
-	<link href="../../assets/css/theme-green.css" rel="stylesheet">
+	<link href="../../assets/css/theme-green.css?v=2" rel="stylesheet">
 	<link rel="icon" type="image/x-icon" href="../../assets/img/logo.png">
 
 	<link href="../../assets/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
@@ -170,7 +170,7 @@
 							<a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button"
 								data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
 								<span class="mr-2 d-none d-lg-inline text-gray-600 small" id="adminUserDisplayName">Admin</span>
-								<img class="img-profile rounded-circle" src="../../assets/img/undraw_profile.svg">
+								<img class="img-profile rounded-circle" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGNpcmNsZSBjeD0iNjQiIGN5PSI2NCIgcj0iNjQiIGZpbGw9IiNlYWVjZjQiLz4KICA8Y2lyY2xlIGN4PSI2NCIgY3k9IjQ4IiByPSIyNCIgZmlsbD0iIzg1ODc5NiIvPgogIDxwYXRoIGQ9Ik02NCA4MGMtMjQgMC00NCAxNC41LTQ0IDMyLjUgMCA1IDMgOS41IDggMTIuNUMzOCAxMjkgNTAuNSAxMzEgNjQgMTMxczI2LTIgMzYtNmM1LTMgOC03LjUgOC0xMi41IDAtMTgtMjAtMzIuNS00NC0zMi41eiIgZmlsbD0iIzg1ODc5NiIvPgo8L3N2Zz4K">
 							</a>
 							<div class="dropdown-menu dropdown-menu-right shadow animated--grow-in" aria-labelledby="userDropdown">
 								<a class="dropdown-item" href="#" data-toggle="modal" data-target="#logoutModal">
@@ -342,17 +342,20 @@
 	</div>
 
 	<!-- Bootstrap core JavaScript-->
-	<script src="../../assets/vendor/jquery/jquery.min.js"></script>
-	<script src="../../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-	<script src="../../assets/vendor/jquery-easing/jquery.easing.min.js"></script>
-	<script src="../../assets/js/sb-admin-2.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.0/dist/js/bootstrap.bundle.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/jquery.easing@1.4.1/jquery.easing.min.js"></script>
+	<script>!function(l){"use strict";l("#sidebarToggle, #sidebarToggleTop").on("click",function(e){l("body").toggleClass("sidebar-toggled"),l(".sidebar").toggleClass("toggled"),l(".sidebar").hasClass("toggled")&&l(".sidebar .collapse").collapse("hide")}),l(window).resize(function(){l(window).width()<768&&l(".sidebar .collapse").collapse("hide"),l(window).width()<480&&!l(".sidebar").hasClass("toggled")&&(l("body").addClass("sidebar-toggled"),l(".sidebar").addClass("toggled"),l(".sidebar .collapse").collapse("hide"))}),l("body.fixed-nav .sidebar").on("mousewheel DOMMouseScroll wheel",function(e){var o;768<l(window).width()&&(o=(o=e.originalEvent).wheelDelta||-o.detail,this.scrollTop+=30*(o<0?1:-1),e.preventDefault())}),l(document).on("scroll",function(){100<l(this).scrollTop()?l(".scroll-to-top").fadeIn():l(".scroll-to-top").fadeOut()}),l(document).on("click","a.scroll-to-top",function(e){var o=l(this);l("html, body").stop().animate({scrollTop:l(o.attr("href")).offset().top},1e3,"easeInOutExpo"),e.preventDefault()})}(jQuery);</script>
 
 	<!-- Supabase API & Session -->
-	<script src="../../assets/vendor/datatables/jquery.dataTables.min.js"></script>
-	<script src="../../assets/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/datatables.net@1.10.24/js/jquery.dataTables.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/datatables.net-bs4@1.10.24/js/dataTables.bootstrap4.min.js"></script>
 	<script src="../../assets/js/table-paging.js"></script>
 	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-	<script src="../../supabase-config.js"></script>
+	<script>window.SUPABASE_CONFIG = {
+  url: "https://kjgmoyuoxkrsyiklvjnd.supabase.co",
+  anonKey: "sb_publishable_NH79_iai0P7ikDAcAJDVjQ_LMhnu-Cb",
+};</script>
 	<script src="../../api.js"></script>
 	<script src="../../admin-session.js"></script>
 	<script src="../../class-navigation.js"></script>

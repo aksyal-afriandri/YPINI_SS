@@ -5,11 +5,11 @@
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
 	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 	<title>NISS - Jawaban & Nilai Siswa</title>
-	<link href="../../assets/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
+	<link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.3/css/all.min.css" rel="stylesheet" type="text/css">
 	<link href="https://fonts.googleapis.com/css?family=Nunito:300,400,600,700,800" rel="stylesheet">
 	<link href="../../assets/img/logo.png" rel="icon">
 	<link href="../../assets/css/sb-admin-2.min.css" rel="stylesheet">
-	<link href="../../assets/css/theme-green.css" rel="stylesheet">
+	<link href="../../assets/css/theme-green.css?v=2" rel="stylesheet">
 	<link href="../../assets/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
 	<link href="../../assets/css/table-paging.css" rel="stylesheet">
 	<style>
@@ -527,7 +527,7 @@
 				<div class="modal-footer bg-white justify-content-between">
 					<div>
 						<button type="button" class="btn btn-outline-danger btn-sm" id="btnResetStudentAttemptModal">
-							<i class="fas fa-redo-alt mr-1"></i>Reset Pengerjaan (Ujian Ulang)
+							<i class="fas fa-redo-alt mr-1"></i>Reset (Ujian Ulang)
 						</button>
 						<button type="button" class="btn btn-outline-success btn-sm ml-2" id="btnReviewModalSendWa">
 							<i class="fab fa-whatsapp mr-1"></i>Kirim Nilai ke WA
@@ -543,12 +543,14 @@
 						</div>
 					</div>
 					<div>
-						<button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
 						<button type="button" class="btn btn-outline-primary" id="btnSaveDraftGrading">
-							<i class="fas fa-save mr-1"></i>Simpan Draf Penilaian
+							<i class="fas fa-save mr-1"></i>Simpan Draf
 						</button>
 						<button type="button" class="btn btn-success font-weight-bold px-3" id="btnFinalizeGrading">
 							<i class="fas fa-check-circle mr-1"></i>Finalisasi Nilai
+						</button>
+						<button type="button" class="btn btn-primary font-weight-bold px-3" id="btnFinalizeAndNext" title="Finalisasi nilai siswa ini lalu langsung buka siswa berikutnya pada tabel">
+							Final &amp; Periksa Selanjutnya<i class="fas fa-arrow-right ml-2"></i>
 						</button>
 					</div>
 				</div>
@@ -768,14 +770,14 @@
 	</div>
 
 	<!-- Bootstrap core JavaScript-->
-	<script src="../../assets/vendor/jquery/jquery.min.js"></script>
-	<script src="../../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-	<script src="../../assets/vendor/jquery-easing/jquery.easing.min.js"></script>
-	<script src="../../assets/js/sb-admin-2.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.0/dist/js/bootstrap.bundle.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/jquery.easing@1.4.1/jquery.easing.min.js"></script>
+	<script>!function(l){"use strict";l("#sidebarToggle, #sidebarToggleTop").on("click",function(e){l("body").toggleClass("sidebar-toggled"),l(".sidebar").toggleClass("toggled"),l(".sidebar").hasClass("toggled")&&l(".sidebar .collapse").collapse("hide")}),l(window).resize(function(){l(window).width()<768&&l(".sidebar .collapse").collapse("hide"),l(window).width()<480&&!l(".sidebar").hasClass("toggled")&&(l("body").addClass("sidebar-toggled"),l(".sidebar").addClass("toggled"),l(".sidebar .collapse").collapse("hide"))}),l("body.fixed-nav .sidebar").on("mousewheel DOMMouseScroll wheel",function(e){var o;768<l(window).width()&&(o=(o=e.originalEvent).wheelDelta||-o.detail,this.scrollTop+=30*(o<0?1:-1),e.preventDefault())}),l(document).on("scroll",function(){100<l(this).scrollTop()?l(".scroll-to-top").fadeIn():l(".scroll-to-top").fadeOut()}),l(document).on("click","a.scroll-to-top",function(e){var o=l(this);l("html, body").stop().animate({scrollTop:l(o.attr("href")).offset().top},1e3,"easeInOutExpo"),e.preventDefault()})}(jQuery);</script>
 
 	<!-- Library SheetJS untuk Export Excel -->
-	<script src="../../assets/vendor/datatables/jquery.dataTables.min.js"></script>
-	<script src="../../assets/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/datatables.net@1.10.24/js/jquery.dataTables.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/datatables.net-bs4@1.10.24/js/dataTables.bootstrap4.min.js"></script>
 	<script src="../../assets/js/table-paging.js"></script>
 	<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -786,7 +788,10 @@
 
 	<!-- Supabase API & Session -->
 	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-	<script src="../../supabase-config.js"></script>
+	<script>window.SUPABASE_CONFIG = {
+  url: "https://kjgmoyuoxkrsyiklvjnd.supabase.co",
+  anonKey: "sb_publishable_NH79_iai0P7ikDAcAJDVjQ_LMhnu-Cb",
+};</script>
 	<script src="../../api.js"></script>
 	<script src="../../admin-session.js"></script>
 	<script src="../../class-navigation.js"></script>
@@ -799,6 +804,7 @@
 		let allExams = [];
 		let activeAcademicYearId = null;
 		let currentSelectedAttempt = null;
+		let currentNextAttemptId = null; // id pengerjaan berikutnya di tabel (untuk tombol "Final & Periksa Selanjutnya")
 		let currentAttemptQuestions = [];
 		let currentAttemptStudentAnswers = new Map();
 		let currentAttemptKunciPg = new Map();
@@ -917,6 +923,20 @@
 				</div>
 			`;
 			window.scrollTo({ top: 0, behavior: 'smooth' });
+		}
+
+		function scrollReviewModalToTop() {
+			const body = document.querySelector("#reviewModal .modal-body");
+			if (body) body.scrollTo({ top: 0, behavior: "smooth" });
+		}
+
+		function updateFinalizeNextButton() {
+			const btn = document.getElementById("btnFinalizeAndNext");
+			if (!btn) return;
+			btn.disabled = !currentNextAttemptId;
+			btn.title = currentNextAttemptId
+				? "Finalisasi nilai siswa ini lalu langsung buka siswa berikutnya pada tabel"
+				: "Tidak ada siswa berikutnya pada tabel (ini siswa terakhir)";
 		}
 
 		function showModalMessage(msg, type = "success") {
@@ -1535,6 +1555,12 @@ ${item.status === 'dikumpulkan'
 			if (!attempt) return;
 			currentSelectedAttempt = attempt;
 
+			// Siswa berikutnya mengikuti urutan baris pada tabel (hasil filter & pengurutan yang sedang aktif)
+			const curIdx = filteredSubmissions.findIndex(s => String(s.id) === String(attempt.id));
+			currentNextAttemptId = (curIdx >= 0 && curIdx + 1 < filteredSubmissions.length) ? filteredSubmissions[curIdx + 1].id : null;
+			updateFinalizeNextButton();
+			scrollReviewModalToTop();
+
 			document.getElementById("modalAlertBox").innerHTML = "";
 			document.getElementById("reviewStudentName").textContent = attempt.studentName;
 			document.getElementById("reviewStudentNis").textContent = attempt.studentNis;
@@ -1955,13 +1981,17 @@ ${item.status === 'dikumpulkan'
 
 			if (isNaN(finalScoreVal) || finalScoreVal < 0 || finalScoreVal > 100) {
 				showModalMessage("Nilai total akhir harus berupa angka antara 0 dan 100.", "danger");
-				return;
+				scrollReviewModalToTop();
+				return false;
 			}
 
 			const saveDraftBtn = document.getElementById("btnSaveDraftGrading");
 			const finalizeBtn = document.getElementById("btnFinalizeGrading");
+			const finalizeNextBtn = document.getElementById("btnFinalizeAndNext");
 			saveDraftBtn.disabled = true;
 			finalizeBtn.disabled = true;
+			if (finalizeNextBtn) finalizeNextBtn.disabled = true;
+			let saved = false;
 
 			try {
 				const client = getSupabaseClient();
@@ -2062,14 +2092,41 @@ ${item.status === 'dikumpulkan'
 
 				// Refresh data induk di background
 				await loadAllSubmissions();
+				saved = true;
+
+				// Setelah simpan draf, kembali ke bagian atas modal agar pesan konfirmasi & ringkasan nilai terlihat
+				if (!finalize) scrollReviewModalToTop();
 			} catch (err) {
 				console.error("Gagal menyimpan penilaian:", err);
 				showModalMessage(`Gagal menyimpan: ${err.message}`, "danger");
+				scrollReviewModalToTop();
 			} finally {
 				saveDraftBtn.disabled = false;
 				finalizeBtn.disabled = false;
-				if (sendBtn) sendBtn.disabled = false;
+				updateFinalizeNextButton();
 			}
+			return saved;
+		}
+
+		// Finalisasi siswa ini, lalu langsung buka siswa berikutnya sesuai urutan tabel (filter aktif)
+		async function finalizeAndOpenNext() {
+			if (!currentSelectedAttempt || !currentNextAttemptId) return;
+			const nextId = currentNextAttemptId;
+			const prevName = currentSelectedAttempt.studentName;
+
+			const ok = await saveGrading('final');
+			if (!ok) return;
+
+			const nextExists = allSubmissions.some(s => String(s.id) === String(nextId));
+			if (!nextExists) {
+				showModalMessage(`Nilai ${escapeHtml(prevName)} berhasil difinalisasi, tetapi siswa berikutnya sudah tidak ditemukan pada daftar.`, "warning");
+				scrollReviewModalToTop();
+				return;
+			}
+
+			await openReviewModal(nextId);
+			showModalMessage(`Nilai <strong>${escapeHtml(prevName)}</strong> berhasil difinalisasi. Sekarang memeriksa siswa berikutnya.`, "success");
+			scrollReviewModalToTop();
 		}
 
 		async function resetStudentAttempt(attemptId) {
@@ -3906,6 +3963,7 @@ _Pesan resmi dari Administrasi Sistem Ujian NISS_`;
 
 			document.getElementById("btnSaveDraftGrading").addEventListener("click", () => saveGrading('draft'));
 			document.getElementById("btnFinalizeGrading").addEventListener("click", () => saveGrading('final'));
+			document.getElementById("btnFinalizeAndNext").addEventListener("click", finalizeAndOpenNext);
 
 			document.getElementById("btnResetStudentAttemptModal").addEventListener("click", () => {
 				if (currentSelectedAttempt) resetStudentAttempt(currentSelectedAttempt.id);
